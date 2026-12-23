@@ -57,12 +57,20 @@
         init: post({ names: ["张三", "李四", "王五", "赵六"], group_count: 2 }),
         show: (d) => d.groups.map((g) => g.join("、")).join(" / "),
       },
+      {
+        product: "f05",
+        label: "f05 → f04 → f03 → f02 → f01 逐层调用",
+        path: "complex_call",
+        show: (d) => d,
+      },
     ];
 
     async function call(path, init) {
       const r = await fetch(path, init);
-      if (!r.ok) throw new Error(`HTTP ${r.status}`);
-      return r.json();
+      // 纯文本响应的错误内容写明了是哪一层、什么原因失败；nginx 自己的错误页是 HTML，只显示状态码
+      const isText = r.headers.get("content-type")?.startsWith("text/plain");
+      if (!r.ok) throw new Error(isText ? `HTTP ${r.status} ${await r.text()}` : `HTTP ${r.status}`);
+      return isText ? r.text() : r.json();
     }
 
     function refresh() {
