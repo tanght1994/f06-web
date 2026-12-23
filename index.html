@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>工具箱总览</title>
+</head>
+<body>
+  <h1>工具箱总览</h1>
+  <p>依次调用 f01 到 f05 五个产品的后端。<button id="refresh">刷新</button></p>
+  <table border="1" cellpadding="6">
+    <thead>
+      <tr><th>产品</th><th>后端</th><th>示例调用</th><th>结果</th></tr>
+    </thead>
+    <tbody id="rows"></tbody>
+  </table>
+  <script>
+    const now = new Date();
+    const year = now.getFullYear();
+    const pad = (n) => String(n).padStart(2, "0");
+    const today = `${year}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+    const post = (body) => ({
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+
+    const CALLS = [
+      {
+        product: "f01",
+        label: "身高 175、体重 70 的 BMI",
+        path: "bmi?height_cm=175&weight_kg=70",
+        show: (d) => `${d.bmi}，${d.level}`,
+      },
+      {
+        product: "f02",
+        label: "生成 20 位密码",
+        path: "password?length=20",
+        show: (d) => d.password,
+      },
+      {
+        product: "f03",
+        label: `今天到 ${year}-12-31`,
+        path: `between?start=${today}&end=${year}-12-31`,
+        show: (d) => `还有 ${d.days} 天`,
+      },
+      {
+        product: "f04",
+        label: "统计「你好世界 hello world」",
+        path: "stats",
+        init: post({ text: "你好世界 hello world" }),
+        show: (d) => `汉字 ${d.chinese}，英文单词 ${d.english_words}`,
+      },
+      {
+        product: "f05",
+        label: "张三、李四、王五、赵六分 2 组",
+        path: "groups",
+        init: post({ names: ["张三", "李四", "王五", "赵六"], group_count: 2 }),
+        show: (d) => d.groups.map((g) => g.join("、")).join(" / "),
+      },
+    ];
+
+    async function call(path, init) {
+      const r = await fetch(path, init);
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      return r.json();
+    }
+
+    function refresh() {
+      const rows = document.getElementById("rows");
+      rows.replaceChildren();
+      for (const c of CALLS) {
+        const tr = rows.insertRow();
+        const [, backend, , result] = [c.product, "请求中…", c.label, "请求中…"].map((text) => {
+          const td = tr.insertCell();
+          td.textContent = text;
+          return td;
+        });
+        call(`/api/${c.product}/info`)
+          .then((d) => { backend.textContent = `${d.product}（${d.env} 环境，pod ${d.pod}）`; })
+          .catch((e) => { backend.textContent = `失败：${e.message}`; });
+        call(`/api/${c.product}/${c.path}`, c.init)
+          .then((d) => { result.textContent = c.show(d); })
+          .catch((e) => { result.textContent = `失败：${e.message}`; });
+      }
+    }
+
+    document.getElementById("refresh").addEventListener("click", refresh);
+    refresh();
+  </script>
+</body>
+</html>
